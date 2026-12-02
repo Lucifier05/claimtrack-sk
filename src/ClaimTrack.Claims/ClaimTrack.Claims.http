@@ -1,6 +1,21 @@
-@ClaimTrack.Claims_HostAddress = http://localhost:5129
+@api = http://localhost:5129
 
-GET {{ClaimTrack.Claims_HostAddress}}/weatherforecast/
-Accept: application/json
+POST {{api}}/claims
+Content-Type: application/json
+
+{ "plateNumber": "abc123", "incidentDate": "2026-11-28", "location": "Albert St, Regina", "description": "Rear-ended at a red light" }
 
 ###
+GET {{api}}/claims
+
+###
+POST {{api}}/claims/1/status
+Content-Type: application/json
+
+{ "status": "UnderReview", "changedBy": "adjuster.krish" }
+
+###
+POST {{api}}/claims/1/status
+Content-Type: application/json
+
+{ "status": "Submitted", "changedBy": "adjuster.krish" }

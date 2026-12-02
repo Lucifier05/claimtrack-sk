@@ -1,41 +1,67 @@
+using System.Text.Json.Serialization;
+using ClaimTrack.Claims;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddDbContext<ClaimsDb>(o =>
+    o.UseSqlServer(builder.Configuration.GetConnectionString("ClaimsDb")));
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+    p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
+app.MapOpenApi();
+app.UseCors();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+// Story 2: list claims, newest first, optional status filter
+app.MapGet("/claims", async (ClaimsDb db, ClaimStatus? status) =>
+    await db.Claims
+        .Where(c => status == null || c.Status == status)
+        .OrderByDescending(c => c.CreatedAt)
+        .ToListAsync());
+
+// One claim with its history (story 4)
+app.MapGet("/claims/{id:int}", async (int id, ClaimsDb db) =>
+    await db.Claims.Include(c => c.History).FirstOrDefaultAsync(c => c.Id == id)
+        is { } claim ? Results.Ok(claim) : Results.NotFound());
+
+// Story 1: file a claim
+app.MapPost("/claims", async (NewClaim input, ClaimsDb db) =>
 {
-    app.MapOpenApi();
-}
+    if (string.IsNullOrWhiteSpace(input.PlateNumber) ||
+        string.IsNullOrWhiteSpace(input.Location) ||
+        string.IsNullOrWhiteSpace(input.Description))
+        return Results.BadRequest("Plate, location and description are required.");
 
-app.UseHttpsRedirection();
+    var claim = new Claim
+    {
+        PlateNumber = input.PlateNumber.Trim().ToUpper(),
+        IncidentDate = input.IncidentDate,
+        Location = input.Location,
+        Description = input.Description
+    };
+    db.Claims.Add(claim);
+    await db.SaveChangesAsync();
+    return Results.Created($"/claims/{claim.Id}", claim);
+});
 
-var summaries = new[]
+// Stories 3 and 4: change status and record who did it
+app.MapPost("/claims/{id:int}/status", async (int id, StatusUpdate input, ClaimsDb db) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    var claim = await db.Claims.Include(c => c.History).FirstOrDefaultAsync(c => c.Id == id);
+    if (claim is null) return Results.NotFound();
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    try { claim.ChangeStatus(input.Status, input.ChangedBy); }
+    catch (InvalidOperationException ex) { return Results.BadRequest(ex.Message); }
+
+    await db.SaveChangesAsync();
+    return Results.Ok(claim);
+});
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+public record NewClaim(string PlateNumber, DateOnly IncidentDate, string Location, string Description);
+public record StatusUpdate(ClaimStatus Status, string ChangedBy);
