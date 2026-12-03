@@ -145,8 +145,7 @@ The app currently runs locally. I started an Azure deployment: the resource grou
 - [ ] Sign-in so only adjusters can change statuses
 
 ## What I learned
-
-<!-- Add a few honest lines here in your own words. For example: the hardest bug, something that surprised you, what you'd do differently. -->
+        This type of project was one of a kind for me and for the first time as well where I alone had done everthing from devlopment to the pipelines. I had intitally decided to deploy the website on cloud with azure. but with my student plan I couldn't make a complete database but managed to create a server with my plan. I haven't decided if I want to deploy it to the server. Maybe,who knows.
 
 ---
 
