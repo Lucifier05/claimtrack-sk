@@ -110,17 +110,7 @@ cd claimtrack-web
 npm test             # Vitest + React Testing Library: form validation test
 ```
 
-The pipeline runs both on every pull request. Here it is catching a test I broke on purpose, and passing again once it was fixed:
 
-| Broken on purpose | Fixed |
-| --- | --- |
-| ![Failed pipeline run](docs/screenshots/pipeline-red.png) | ![Passing pipeline run](docs/screenshots/pipeline-green.png) |
-
-## How the work was planned
-
-The work was tracked as six user stories with acceptance criteria in Azure Boards, split across two sprints, with one branch and pull request per story.
-
-![Azure Boards sprint](docs/screenshots/boards.png)
 
 ## Design decisions
 
